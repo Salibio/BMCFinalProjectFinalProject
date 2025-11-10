@@ -1,9 +1,12 @@
+import 'package:card_swiper/card_swiper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:ecommerce_app/providers/cart_provider.dart';
 import 'package:ecommerce_app/screens/admin_panel_screen.dart';
 import 'package:ecommerce_app/screens/cart_screen.dart';
-import 'package:ecommerce_app/screens/order_history_screen.dart'; // 1. ADD THIS
+import 'package:ecommerce_app/screens/order_history_screen.dart';
 import 'package:ecommerce_app/screens/product_detail_screen.dart';
+import 'package:ecommerce_app/screens/profile_screen.dart';
+import 'package:ecommerce_app/widgets/notification_icon.dart';
 import 'package:ecommerce_app/widgets/product_card.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
           .doc(_currentUser!.uid)
           .get();
 
-      if (doc.exists && doc.data() != null) {
+      if (mounted && doc.exists && doc.data() != null) {
         setState(() {
           _userRole = doc.data()!['role'];
         });
@@ -44,21 +47,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _signOut() async {
-    try {
-      await FirebaseAuth.instance.signOut();
-    } catch (e) {
-      print('Error signing out: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_currentUser != null
-            ? 'Welcome, ${_currentUser!.email}'
-            : 'Home'),
+        title: Image.asset(
+          'assets/images/app_logo.png',
+          height: 40,
+        ),
         actions: [
           Consumer<CartProvider>(
             builder: (context, cart, child) {
@@ -78,9 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-          // 2. --- ADD THIS NEW BUTTON ---
+          const NotificationIcon(),
           IconButton(
-            icon: const Icon(Icons.receipt_long), // A "receipt" icon
+            icon: const Icon(Icons.receipt_long),
             tooltip: 'My Orders',
             onPressed: () {
               Navigator.of(context).push(
@@ -103,9 +99,15 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Logout',
-            onPressed: _signOut,
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'Profile',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ProfileScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -128,36 +130,82 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final products = snapshot.data!.docs;
+          final featuredProducts = products.take(5).toList();
 
-          return GridView.builder(
-            padding: const EdgeInsets.all(10.0),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 3 / 4,
-            ),
-            itemCount: products.length,
-            itemBuilder: (context, index) {
-              final productDoc = products[index];
-              final productData = productDoc.data() as Map<String, dynamic>;
-
-              return ProductCard(
-                productName: productData['name'] ?? 'No Name',
-                price: (productData['price'] as num? ?? 0.0).toDouble(),
-                imageUrl: productData['imageUrl'] ?? '',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => ProductDetailScreen(
-                        productData: productData,
-                        productId: productDoc.id,
-                      ),
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (featuredProducts.isNotEmpty)
+                  SizedBox(
+                    height: 300,
+                    child: Swiper(
+                      itemBuilder: (BuildContext context, int index) {
+                        final productDoc = featuredProducts[index];
+                        final productData = productDoc.data() as Map<String, dynamic>;
+                        return ProductCard(
+                          productName: productData['name'] ?? 'No Name',
+                          price: (productData['price'] as num? ?? 0.0).toDouble(),
+                          imageUrl: productData['imageUrl'] ?? '',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => ProductDetailScreen(
+                                  productData: productData,
+                                  productId: productDoc.id,
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      itemCount: featuredProducts.length,
+                      viewportFraction: 0.8,
+                      scale: 0.9,
+                      autoplay: true,
                     ),
-                  );
-                },
-              );
-            },
+                  ),
+                const Padding(
+                  padding: EdgeInsets.all(12.0),
+                  child: Text(
+                    'All Products',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(10.0),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 3 / 4,
+                  ),
+                  itemCount: products.length,
+                  itemBuilder: (context, index) {
+                    final productDoc = products[index];
+                    final productData = productDoc.data() as Map<String, dynamic>;
+
+                    return ProductCard(
+                      productName: productData['name'] ?? 'No Name',
+                      price: (productData['price'] as num? ?? 0.0).toDouble(),
+                      imageUrl: productData['imageUrl'] ?? '',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => ProductDetailScreen(
+                              productData: productData,
+                              productId: productDoc.id,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
           );
         },
       ),
